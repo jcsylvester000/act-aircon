@@ -337,7 +337,7 @@ interface AppState {
   respondToCalendarInvite: (messageId: string, accepted: boolean, userId: string) => void;
 
   // Operators / Users
-  addOperator: (op: Omit<User, 'id' | 'createdAt' | 'role'>) => void;
+  addOperator: (op: Omit<User, 'id' | 'createdAt' | 'role'> & { password: string }) => void;
   updateOperator: (id: string, updates: Partial<User>) => void;
   addUserAsAdmin: (data: Partial<User>) => User;  // admin creates client on behalf
   updateUser: (id: string, updates: Partial<User>) => void;
@@ -706,7 +706,7 @@ export const useStore = create<AppState>()(
       },
 
       // ── OPERATORS / USERS ──────────────────────────────────────────────────
-      addOperator: (op) => { const o: User = { ...op, id: 'OP' + generateId(), role: 'operator', operatorStatus: 'Active', createdAt: new Date().toISOString() }; set(s => ({ users: [...s.users, o] })); void api.register({ ...o, role: 'operator', password: 'operator' + generateId().slice(0, 6) }).then(() => api.updateClient(o.id, { operatorStatus: o.operatorStatus, assignedCities: o.assignedCities })); },
+      addOperator: (op) => { const { password, ...rest } = op; const o: User = { ...rest, id: 'OP' + generateId(), role: 'operator', operatorStatus: 'Active', createdAt: new Date().toISOString() }; set(s => ({ users: [...s.users, o] })); void api.register({ ...o, role: 'operator', password }).then(() => api.updateClient(o.id, { operatorStatus: o.operatorStatus, assignedCities: o.assignedCities })); },
       updateOperator: (id, u) => { api.updateClient(id, u); set(s => ({ users: s.users.map(x => x.id === id ? { ...x, ...u } : x) })); },
       updateUser: (id, u) => { api.updateClient(id, u); set(s => ({ users: s.users.map(x => x.id === id ? { ...x, ...u } : x) })); },
       addUserAsAdmin: (data) => {

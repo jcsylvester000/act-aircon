@@ -1059,7 +1059,7 @@ const SchedulePanel: React.FC<{ jobs: Job[]; technicians: Technician[] }> = ({ j
 const OperatorsPanel: React.FC = () => {
   const { users, addOperator, updateOperator } = useStore();
   const [showAdd, setShowAdd] = useState(false);
-  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', assignedCities: '' });
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', password: '', assignedCities: '' });
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' | 'warning'; visible: boolean }>({ message: '', type: 'success', visible: false });
 
   const showToast = (msg: string, type: 'success' | 'error' | 'info' = 'success') => {
@@ -1071,11 +1071,12 @@ const OperatorsPanel: React.FC = () => {
   const activeCount = operators.filter(u => u.operatorStatus !== 'Inactive').length;
 
   const handleAdd = () => {
+    if (form.password.trim().length < 6) { showToast('Password must be at least 6 characters.', 'error'); return; }
     const cities = form.assignedCities.split(',').map(s => s.trim()).filter(Boolean);
-    addOperator({ firstName: form.firstName, lastName: form.lastName, email: form.email, phone: form.phone, assignedCities: cities });
+    addOperator({ firstName: form.firstName, lastName: form.lastName, email: form.email, phone: form.phone, password: form.password.trim(), assignedCities: cities });
     setShowAdd(false);
-    setForm({ firstName: '', lastName: '', email: '', phone: '', assignedCities: '' });
-    showToast('Operator added successfully!');
+    setForm({ firstName: '', lastName: '', email: '', phone: '', password: '', assignedCities: '' });
+    showToast('Operator added! Share their email and password with them so they can sign in.');
   };
 
   return (
@@ -1144,8 +1145,9 @@ const OperatorsPanel: React.FC = () => {
           <Input label="Last Name" value={form.lastName} onChange={e => setForm(f => ({ ...f, lastName: e.target.value }))} placeholder="dela Cruz" />
           <Input label="Email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="juan@example.com" />
           <Input label="Phone" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="09171234567" />
+          <Input label="Password (they will use this to sign in)" type="password" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} placeholder="At least 6 characters" />
           <Input label="Assigned Cities (comma-separated)" value={form.assignedCities} onChange={e => setForm(f => ({ ...f, assignedCities: e.target.value }))} placeholder="Biñan, San Pedro, Sta. Rosa" />
-          <Button variant="primary" fullWidth onClick={handleAdd} disabled={!form.firstName || !form.lastName || !form.email}>Add Operator</Button>
+          <Button variant="primary" fullWidth onClick={handleAdd} disabled={!form.firstName || !form.lastName || !form.email || !form.password}>Add Operator</Button>
         </div>
       </Modal>
     </div>
