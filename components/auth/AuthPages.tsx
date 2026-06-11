@@ -139,32 +139,6 @@ export const LoginPage: React.FC = () => {
             </p>
           </div>
 
-          <div style={{
-            background: 'rgba(91,196,214,0.08)', border: '1px solid rgba(91,196,214,0.2)',
-            borderRadius: 14, padding: '14px 18px', marginBottom: 32,
-            display: 'flex', gap: 12, alignItems: 'flex-start',
-          }}>
-            <span style={{ fontSize: 18, flexShrink: 0, marginTop: 1 }}>💡</span>
-            <div style={{ fontSize: 13, color: 'var(--slate)', lineHeight: 1.55 }}>
-              <strong style={{ color: 'var(--polar)', display: 'block', marginBottom: 8 }}>Staff Access (dev build)</strong>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                <div>
-                  <span style={{ fontWeight: 600, color: 'var(--ink)' }}>Admin: </span>
-                  <span style={{ fontFamily: 'var(--font-mono)', background: 'var(--breeze)', padding: '1px 6px', borderRadius: 4, fontSize: 12 }}>admin@act.ph</span>
-                  {' / '}<span style={{ fontFamily: 'var(--font-mono)', background: 'var(--breeze)', padding: '1px 6px', borderRadius: 4, fontSize: 12 }}>admin123</span>
-                </div>
-                <div>
-                  <span style={{ fontWeight: 600, color: 'var(--ink)' }}>Operator: </span>
-                  <span style={{ fontFamily: 'var(--font-mono)', background: 'var(--breeze)', padding: '1px 6px', borderRadius: 4, fontSize: 12 }}>maria@act.ph</span>
-                  {' / '}<span style={{ fontFamily: 'var(--font-mono)', background: 'var(--breeze)', padding: '1px 6px', borderRadius: 4, fontSize: 12 }}>operator123</span>
-                </div>
-                <div>
-                  <span style={{ fontWeight: 600, color: 'var(--ink)' }}>Clients: </span>
-                  <span style={{ fontSize: 12, color: 'var(--slate)' }}>create an account — it saves to the live database</span>
-                </div>
-              </div>
-            </div>
-          </div>
 
           <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <Input
