@@ -321,9 +321,13 @@ interface AppState {
   serviceInvoices: ServiceInvoice[];
   billingStatements: BillingStatement[];
   livePricing: LivePricing | null;
+  authReady: boolean;   // true once the server session has been resolved on load
 
   // Catalog pricing
   loadCatalog: () => Promise<void>;
+
+  // Session bootstrap (reconcile persisted user with the server cookie)
+  restoreSession: () => Promise<void>;
 
   // Auth
   login: (email: string, password: string) => Promise<{ success: boolean; role?: UserRole; error?: string }>;
@@ -598,6 +602,7 @@ export const useStore = create<AppState>()(
       serviceInvoices: [],
       billingStatements: [],
       livePricing: null,
+      authReady: false,
 
       // ── CATALOG PRICING (live from DB, falls back to hardcoded SERVICE_PRICES) ──
       loadCatalog: async () => {
@@ -618,6 +623,30 @@ export const useStore = create<AppState>()(
             set({ livePricing: map });
           }
         } catch { /* keep hardcoded fallback */ }
+      },
+
+      // ── SESSION BOOTSTRAP ───────────────────────────────────────────────────
+      // On app load, ask the server who we are (the cookie is the source of truth)
+      // and reconcile the persisted user. Sets authReady so guards know auth is
+      // resolved and don't bounce a logged-in user to /login during hydration.
+      restoreSession: async () => {
+        try {
+          const res = await api.me();
+          if (res.ok && res.data) {
+            set({ currentUser: res.data as User });
+            void get().hydrate();
+          } else if (res.error && res.error.startsWith('Network error')) {
+            // offline / unreachable — trust the persisted user (optimistic) and still hydrate
+            if (get().currentUser) void get().hydrate();
+          } else {
+            // server responded that we are not authenticated — clear any stale persisted user
+            set({ currentUser: null });
+          }
+        } catch {
+          if (get().currentUser) void get().hydrate();
+        } finally {
+          set({ authReady: true });
+        }
       },
 
       // ── AUTH ──────────────────────────────────────────────────────────────

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import AuthBootstrap from '@/components/auth/AuthBootstrap';
 
 export const metadata: Metadata = {
   title: 'ACT — Aircon Cleaning & Technician | South Metro Manila & Laguna',
@@ -28,6 +29,7 @@ export default function RootLayout({
         />
       </head>
       <body suppressHydrationWarning>
+        <AuthBootstrap />
         {children}
       </body>
     </html>

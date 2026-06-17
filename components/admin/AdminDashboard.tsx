@@ -1930,12 +1930,13 @@ const AccountingPanel: React.FC = () => {
 // ─── MAIN ADMIN DASHBOARD ─────────────────────────────────────────────────────
 const AdminDashboard: React.FC = () => {
   const router = useRouter();
-  const { currentUser, jobs, technicians, hydrate } = useStore();
+  const { currentUser, jobs, technicians, hydrate, authReady } = useStore();
   const { isMobile, isTablet } = useBreakpoint();
   const isNarrow = isMobile || isTablet;
   const [activePanel, setActivePanel] = useState('dashboard');
 
   useEffect(() => {
+    if (!authReady) return; // wait until the server session is resolved
     if (!currentUser) {
       router.push('/login');
     } else if (currentUser.role === 'operator') {
@@ -1943,7 +1944,7 @@ const AdminDashboard: React.FC = () => {
     } else if (currentUser.role !== 'admin') {
       router.push('/dashboard');
     }
-  }, [currentUser, router]);
+  }, [authReady, currentUser, router]);
 
   // Hydrate from the server (system of record) + run 7-day chat retention job
   useEffect(() => { hydrate(); }, [hydrate]);

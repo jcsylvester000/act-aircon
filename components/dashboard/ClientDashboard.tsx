@@ -11,7 +11,7 @@ import ChatHistorySection from '@/components/chat/ChatHistory';
 
 const ClientDashboard: React.FC = () => {
   const router = useRouter();
-  const { currentUser, jobs, updateJob, updateUser, addNotification, messages, sendMessage, markMessagesRead, respondToCalendarInvite, serviceInvoices, billingStatements, respondToServiceInvoice, hydrate } = useStore();
+  const { currentUser, jobs, updateJob, updateUser, addNotification, messages, sendMessage, markMessagesRead, respondToCalendarInvite, serviceInvoices, billingStatements, respondToServiceInvoice, hydrate, authReady } = useStore();
 
   // ─── ALL STATE (hooks first) ──────────────────────────────────────────────
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
@@ -32,12 +32,13 @@ const ClientDashboard: React.FC = () => {
   const [cancelReason, setCancelReason] = useState('');
 
   useEffect(() => {
+    if (!authReady) return; // wait until the server session is resolved
     if (!currentUser) {
       router.push('/login?redirect=/dashboard');
     } else {
       setAuthChecked(true);
     }
-  }, [currentUser, router]);
+  }, [authReady, currentUser, router]);
 
   // Hydrate from the server (system of record) + run 7-day chat retention job
   useEffect(() => { hydrate(); }, [hydrate]);

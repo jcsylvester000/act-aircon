@@ -100,7 +100,7 @@ const PriceSummary: React.FC<{ serviceType: ServiceType; acType: ACType; units: 
 // ─── BOOKING PAGE ─────────────────────────────────────────────────────────────
 const BookingPage: React.FC = () => {
   const router = useRouter();
-  const { currentUser, technicians, addJob, addNotification, sendMessage, loadCatalog, livePricing } = useStore();
+  const { currentUser, technicians, addJob, addNotification, sendMessage, loadCatalog, livePricing, authReady } = useStore();
   const { isMobile } = useBreakpoint();
   useEffect(() => { void loadCatalog(); }, [loadCatalog]);
 
@@ -129,6 +129,7 @@ const BookingPage: React.FC = () => {
 
   // ─── AUTH GUARD ───────────────────────────────────────────────────────────
   useEffect(() => {
+    if (!authReady) return; // wait until the server session is resolved
     if (!currentUser) {
       router.push('/login?redirect=/book');
     } else {
@@ -152,7 +153,7 @@ const BookingPage: React.FC = () => {
       if (techParam) setPreferredTechId(techParam);
       setAuthChecked(true);
     }
-  }, [currentUser, router]);
+  }, [authReady, currentUser, router]);
 
   // ─── HELPERS ──────────────────────────────────────────────────────────────
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {

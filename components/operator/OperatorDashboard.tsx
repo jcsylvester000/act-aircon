@@ -1232,7 +1232,7 @@ const ProfilePanel: React.FC = () => {
 // ─── MAIN OPERATOR DASHBOARD ───────────────────────────────────────────────────
 const OperatorDashboard: React.FC = () => {
   const router = useRouter();
-  const { currentUser, jobs, messages, hydrate } = useStore();
+  const { currentUser, jobs, messages, hydrate, authReady } = useStore();
   const { isMobile, isTablet } = useBreakpoint();
   const isNarrow = isMobile || isTablet;
 
@@ -1241,12 +1241,13 @@ const OperatorDashboard: React.FC = () => {
 
   // Auth guard
   useEffect(() => {
+    if (!authReady) return; // wait until the server session is resolved
     if (!currentUser) {
       router.push('/login');
     } else if (currentUser.role !== 'operator') {
       router.push(currentUser.role === 'admin' ? '/admin' : '/dashboard');
     }
-  }, [currentUser, router]);
+  }, [authReady, currentUser, router]);
 
   // Hydrate from the server (system of record) + run 7-day chat retention job
   useEffect(() => { hydrate(); }, [hydrate]);
