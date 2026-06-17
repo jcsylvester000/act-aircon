@@ -320,6 +320,10 @@ interface AppState {
   invoices: Invoice[];
   serviceInvoices: ServiceInvoice[];
   billingStatements: BillingStatement[];
+  livePricing: LivePricing | null;
+
+  // Catalog pricing
+  loadCatalog: () => Promise<void>;
 
   // Auth
   login: (email: string, password: string) => Promise<{ success: boolean; role?: UserRole; error?: string }>;
@@ -593,6 +597,28 @@ export const useStore = create<AppState>()(
       invoices: [],
       serviceInvoices: [],
       billingStatements: [],
+      livePricing: null,
+
+      // ── CATALOG PRICING (live from DB, falls back to hardcoded SERVICE_PRICES) ──
+      loadCatalog: async () => {
+        try {
+          const res = await fetch('/api/catalog', { credentials: 'include' });
+          const json = await res.json();
+          if (json?.ok && Array.isArray(json.data)) {
+            const map: LivePricing = {};
+            for (const it of json.data as Array<Record<string, unknown>>) {
+              map[String(it.serviceType)] = {
+                split: it.pricePerUnitSplit != null ? Number(it.pricePerUnitSplit) : null,
+                window: it.pricePerUnitWindow != null ? Number(it.pricePerUnitWindow) : null,
+                cassette: it.pricePerUnitCassette != null ? Number(it.pricePerUnitCassette) : null,
+                fee: it.reservationFee != null ? Number(it.reservationFee) : 0,
+                requiresQuote: Boolean(it.requiresQuote),
+              };
+            }
+            set({ livePricing: map });
+          }
+        } catch { /* keep hardcoded fallback */ }
+      },
 
       // ── AUTH ──────────────────────────────────────────────────────────────
       login: async (email, password) => {
@@ -878,3 +904,23 @@ export const useStore = create<AppState>()(
 );
 
 export const SERVICE_PRICING = SERVICE_PRICES;
+
+// ─── LIVE PRICING (DB catalog) ───────────────────────────────────────────────
+// Booking reads live per-unit prices from the DB catalog when available, and
+// falls back to the hardcoded SERVICE_PRICES if the catalog hasn't loaded.
+export type LivePricing = Record<string, { split: number | null; window: number | null; cassette: number | null; fee: number; requiresQuote: boolean }>;
+
+export function acTypeKey(acType: ACType): 'split' | 'window' | 'cassette' {
+  return acType === 'Window Type' ? 'window' : acType === 'Cassette Type' ? 'cassette' : 'split';
+}
+export function pricingFor(serviceType: ServiceType, acType: ACType, live: LivePricing | null): { price: number; fee: number } {
+  const e = live?.[serviceType];
+  if (e) { const p = e[acTypeKey(acType)]; return { price: p ?? 0, fee: e.fee ?? 0 }; }
+  const f = SERVICE_PRICES[serviceType]?.[acType];
+  return { price: f?.price ?? 0, fee: f?.fee ?? 0 };
+}
+export function isQuoteService(serviceType: ServiceType, live: LivePricing | null): boolean {
+  const e = live?.[serviceType];
+  if (e) return e.requiresQuote;
+  return QUOTE_REQUIRED_SERVICES.includes(serviceType);
+}

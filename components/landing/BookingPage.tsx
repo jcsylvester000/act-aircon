@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useStore, SERVICE_PRICING, QUOTE_REQUIRED_SERVICES } from '@/store';
+import { useStore, pricingFor, isQuoteService } from '@/store';
 import type { ServiceType, ACType, CoverageCity, TimeSlot } from '@/store';
 import { Button, Input, Select, Textarea, Toast } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
@@ -60,7 +60,8 @@ const StepIndicator: React.FC<{ current: number }> = ({ current }) => {
 
 // ─── PRICE SUMMARY ────────────────────────────────────────────────────────────
 const PriceSummary: React.FC<{ serviceType: ServiceType; acType: ACType; units: number }> = ({ serviceType, acType, units }) => {
-  const isQuote = QUOTE_REQUIRED_SERVICES.includes(serviceType);
+  const livePricing = useStore(s => s.livePricing);
+  const isQuote = isQuoteService(serviceType, livePricing);
   if (isQuote) {
     return (
       <div style={{ background: 'linear-gradient(135deg, #FFF7ED, #FEF3C7)', border: '1.5px solid #FCD34D', borderRadius: 14, padding: 20, marginTop: 20 }}>
@@ -73,7 +74,7 @@ const PriceSummary: React.FC<{ serviceType: ServiceType; acType: ACType; units: 
     );
   }
   if (!serviceType || !acType || !units) return null;
-  const pricing = SERVICE_PRICING[serviceType]?.[acType];
+  const pricing = pricingFor(serviceType, acType, livePricing);
   if (!pricing || pricing.price === 0) return null;
   const total = pricing.price * units;
   return (
@@ -99,8 +100,9 @@ const PriceSummary: React.FC<{ serviceType: ServiceType; acType: ACType; units: 
 // ─── BOOKING PAGE ─────────────────────────────────────────────────────────────
 const BookingPage: React.FC = () => {
   const router = useRouter();
-  const { currentUser, technicians, addJob, addNotification, sendMessage } = useStore();
+  const { currentUser, technicians, addJob, addNotification, sendMessage, loadCatalog, livePricing } = useStore();
   const { isMobile } = useBreakpoint();
+  useEffect(() => { void loadCatalog(); }, [loadCatalog]);
 
   // ─── ALL STATE UP TOP (Rules of Hooks) ────────────────────────────────────
   const [authChecked, setAuthChecked] = useState(false);
@@ -123,7 +125,7 @@ const BookingPage: React.FC = () => {
   const [preferredTechId, setPreferredTechId] = useState('');
   const composedAddress = [blockLot.trim(), street.trim(), barangay.trim()].filter(Boolean).join(', ') + (landmark.trim() ? ` (landmark: ${landmark.trim()})` : '');
 
-  const isQuote = QUOTE_REQUIRED_SERVICES.includes(serviceType);
+  const isQuote = isQuoteService(serviceType, livePricing);
 
   // ─── AUTH GUARD ───────────────────────────────────────────────────────────
   useEffect(() => {
@@ -158,7 +160,7 @@ const BookingPage: React.FC = () => {
     setTimeout(() => setToast(t => ({ ...t, visible: false })), 3000);
   };
 
-  const pricing = SERVICE_PRICING[serviceType]?.[acType];
+  const pricing = pricingFor(serviceType, acType, livePricing);
   const totalPrice = (pricing && pricing.price > 0) ? pricing.price * units : 0;
   const reservationFee = 0; // Reservation fee removed per client feedback — clients react negatively
   const balanceDue = totalPrice;
