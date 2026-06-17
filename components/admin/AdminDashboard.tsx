@@ -5,11 +5,12 @@ import { useRouter } from 'next/navigation';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useStore, QUICK_REPLY_TEMPLATES } from '@/store';
 import type { Job, Technician, Message, ServiceInvoice, BillingStatement, User } from '@/store';
-import { Button, Badge, Card, StatCard, Modal, Select, Input, Toast } from '@/components/ui';
+import { Button, Badge, Card, StatCard, Modal, Select, Input, Textarea, Toast } from '@/components/ui';
 import InvoiceCard from '@/components/billing/InvoiceCard';
 import BillingCard from '@/components/billing/BillingCard';
 import ChatHistorySection from '@/components/chat/ChatHistory';
 import { exportBillingCSV, exportJobsCSV, exportMonthlySummaryCSV } from '@/components/export/ExportUtils';
+import { barangaysFor } from '@/lib/barangays';
 
 // ─── ADMIN SIDEBAR ────────────────────────────────────────────────────────────
 const AdminSidebar: React.FC<{ active: string; onNav: (v: string) => void }> = ({ active, onNav }) => {
@@ -792,53 +793,127 @@ const ReviewsPanel: React.FC<{ jobs: Job[] }> = ({ jobs }) => {
 };
 
 // ─── SERVICE CATALOG PANEL ────────────────────────────────────────────────────
+type CatalogItem = {
+  id: string;
+  serviceType: string;
+  name: string;
+  description: string | null;
+  pricePerUnitSplit: number | null;
+  pricePerUnitWindow: number | null;
+  pricePerUnitCassette: number | null;
+  reservationFee: number;
+  requiresQuote: boolean;
+  active: boolean;
+};
+
 const CatalogPanel: React.FC = () => {
-  const services = [
-    { name: 'Basic Cleaning — Split Type', clientPrice: 1500, contractorRate: 1100, fee: 300, interval: 90, active: true },
-    { name: 'Basic Cleaning — Window Type', clientPrice: 1200, contractorRate: 900, fee: 300, interval: 90, active: true },
-    { name: 'Basic Cleaning — Cassette Type', clientPrice: 1800, contractorRate: 1300, fee: 300, interval: 90, active: true },
-    { name: 'Pull-down / Deep Clean — Split Type', clientPrice: 2500, contractorRate: 1800, fee: 500, interval: 180, active: true },
-    { name: 'Pull-down / Deep Clean — Window Type', clientPrice: 2000, contractorRate: 1400, fee: 500, interval: 180, active: true },
-    { name: 'Pull-down / Deep Clean — Cassette Type', clientPrice: 3000, contractorRate: 2200, fee: 500, interval: 180, active: true },
-    { name: 'Refrigerant / Freon Charging', clientPrice: 4000, contractorRate: 2500, fee: 500, interval: 0, active: true },
-    { name: 'Diagnostics / Check-up', clientPrice: 1200, contractorRate: 750, fee: 300, interval: 0, active: true },
-    { name: 'Repair', clientPrice: 0, contractorRate: 0, fee: 0, interval: 0, active: true },
-    { name: 'Dismantle', clientPrice: 0, contractorRate: 0, fee: 0, interval: 0, active: true },
-    { name: 'AC Installation', clientPrice: 0, contractorRate: 0, fee: 0, interval: 0, active: true },
-  ];
+  const [items, setItems] = useState<CatalogItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState<CatalogItem | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' | 'warning'; visible: boolean }>({ message: '', type: 'success', visible: false });
+  const showToast = (m: string, t: 'success' | 'error' | 'info' | 'warning' = 'success') => { setToast({ message: m, type: t, visible: true }); setTimeout(() => setToast(x => ({ ...x, visible: false })), 3000); };
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/catalog?all=1', { credentials: 'include' });
+      const json = await res.json();
+      if (json.ok) setItems(json.data as CatalogItem[]);
+      else showToast(json.error || 'Could not load catalog.', 'error');
+    } catch { showToast('Could not load catalog.', 'error'); }
+    setLoading(false);
+  };
+  useEffect(() => { void load(); }, []);
+
+  const peso = (v: number | null) => (v === null || v === undefined ? '—' : `₱${Number(v).toLocaleString()}`);
+  const upd = (patch: Partial<CatalogItem>) => setEditing(e => (e ? { ...e, ...patch } : e));
+  const numField = (v: number | null) => (v === null || v === undefined ? '' : String(v));
+
+  const saveEdit = async () => {
+    if (!editing) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/catalog/${editing.id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: JSON.stringify({
+          name: editing.name, description: editing.description,
+          pricePerUnitSplit: editing.pricePerUnitSplit, pricePerUnitWindow: editing.pricePerUnitWindow,
+          pricePerUnitCassette: editing.pricePerUnitCassette, reservationFee: editing.reservationFee,
+          requiresQuote: editing.requiresQuote, active: editing.active,
+        }),
+      });
+      const json = await res.json();
+      if (json.ok) { showToast('Saved to database.'); setEditing(null); await load(); }
+      else showToast(json.error || 'Save failed.', 'error');
+    } catch { showToast('Save failed.', 'error'); }
+    setSaving(false);
+  };
 
   return (
     <div>
-      <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 800, color: 'var(--midnight)', marginBottom: 24 }}>Service Catalog</h2>
-      <div className="admin-table-wrap" style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', background: 'white', borderRadius: 16, overflow: 'hidden', border: '1px solid var(--mist)' }}>
-          <thead style={{ background: 'var(--cloud)' }}>
-            <tr>
-              {['Service', 'Client Price', 'Contractor Rate', 'ACT Margin', 'Margin %', 'Res. Fee', 'Follow-up', 'Status'].map(h => (
-                <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: 'var(--slate)', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {services.map(s => {
-              const margin = s.clientPrice - s.contractorRate;
-              const marginPct = Math.round((margin / s.clientPrice) * 100);
-              return (
-                <tr key={s.name} style={{ borderTop: '1px solid var(--mist)' }}>
-                  <td style={{ padding: '12px 16px', fontSize: 14, fontWeight: 600 }}>{s.name}</td>
-                  <td style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', fontSize: 13, color: 'var(--polar)' }}>₱{s.clientPrice.toLocaleString()}</td>
-                  <td style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', fontSize: 13, color: 'var(--slate)' }}>₱{s.contractorRate.toLocaleString()}</td>
-                  <td style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', fontSize: 13, color: 'var(--verified)' }}>₱{margin.toLocaleString()}</td>
-                  <td style={{ padding: '12px 16px', fontSize: 13, color: 'var(--verified)', fontWeight: 700 }}>{marginPct}%</td>
-                  <td style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', fontSize: 13 }}>₱{s.fee}</td>
-                  <td style={{ padding: '12px 16px', fontSize: 13, color: 'var(--slate)' }}>{s.interval > 0 ? `${s.interval} days` : 'As needed'}</td>
-                  <td style={{ padding: '12px 16px' }}><Badge label="Active" color="var(--verified)" bg="#D1FAE5" /></td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <Toast {...toast} />
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+        <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 800, color: 'var(--midnight)' }}>Service Catalog</h2>
+        <Button variant="ghost" size="sm" onClick={() => void load()}>↻ Refresh</Button>
       </div>
+      <p style={{ fontSize: 13, color: 'var(--slate)', marginBottom: 20 }}>Live records from the database. Edit per-unit prices, reservation fee, description, and availability — changes save straight to Neon.</p>
+      {loading ? (
+        <Card style={{ textAlign: 'center', padding: '48px 24px' }}><p style={{ color: 'var(--slate)' }}>Loading catalog…</p></Card>
+      ) : (
+        <div className="admin-table-wrap" style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', background: 'white', borderRadius: 16, overflow: 'hidden', border: '1px solid var(--mist)' }}>
+            <thead style={{ background: 'var(--cloud)' }}>
+              <tr>
+                {['Service', 'Split', 'Window', 'Cassette', 'Res. Fee', 'Pricing', 'Status', ''].map(h => (
+                  <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: 'var(--slate)', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {items.map(it => (
+                <tr key={it.id} style={{ borderTop: '1px solid var(--mist)', opacity: it.active ? 1 : 0.5 }}>
+                  <td style={{ padding: '12px 16px', fontSize: 14, fontWeight: 600 }}>{it.name}</td>
+                  <td style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', fontSize: 13, color: 'var(--polar)' }}>{peso(it.pricePerUnitSplit)}</td>
+                  <td style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', fontSize: 13, color: 'var(--polar)' }}>{peso(it.pricePerUnitWindow)}</td>
+                  <td style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', fontSize: 13, color: 'var(--polar)' }}>{peso(it.pricePerUnitCassette)}</td>
+                  <td style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', fontSize: 13 }}>{peso(it.reservationFee)}</td>
+                  <td style={{ padding: '12px 16px' }}><Badge label={it.requiresQuote ? 'Quote' : 'Fixed'} size="sm" /></td>
+                  <td style={{ padding: '12px 16px' }}>{it.active ? <Badge label="Active" color="var(--verified)" bg="#D1FAE5" /> : <Badge label="Inactive" size="sm" />}</td>
+                  <td style={{ padding: '12px 16px' }}><Button variant="ghost" size="sm" onClick={() => setEditing(it)}>Edit</Button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <Modal open={!!editing} onClose={() => setEditing(null)} title={editing ? `Edit — ${editing.name}` : ''} maxWidth={560}>
+        {editing && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <Input label="Name" value={editing.name} onChange={e => upd({ name: e.target.value })} />
+            <Textarea label="Description" value={editing.description || ''} onChange={e => upd({ description: e.target.value })} placeholder="Shown to clients on the services page." />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+              <Input label="Split (peso/unit)" type="number" value={numField(editing.pricePerUnitSplit)} onChange={e => upd({ pricePerUnitSplit: e.target.value === '' ? null : Number(e.target.value) })} />
+              <Input label="Window (peso/unit)" type="number" value={numField(editing.pricePerUnitWindow)} onChange={e => upd({ pricePerUnitWindow: e.target.value === '' ? null : Number(e.target.value) })} />
+              <Input label="Cassette (peso/unit)" type="number" value={numField(editing.pricePerUnitCassette)} onChange={e => upd({ pricePerUnitCassette: e.target.value === '' ? null : Number(e.target.value) })} />
+            </div>
+            <Input label="Reservation Fee (peso)" type="number" value={numField(editing.reservationFee)} onChange={e => upd({ reservationFee: e.target.value === '' ? 0 : Number(e.target.value) })} hint="Basic clean 300, deep clean 500. Quote-based services use 0." />
+            <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+                <input type="checkbox" checked={editing.requiresQuote} onChange={e => upd({ requiresQuote: e.target.checked })} /> Quote-based (no fixed price)
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+                <input type="checkbox" checked={editing.active} onChange={e => upd({ active: e.target.checked })} /> Active (bookable)
+              </label>
+            </div>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <Button variant="ghost" fullWidth onClick={() => setEditing(null)}>Cancel</Button>
+              <Button variant="primary" fullWidth disabled={saving} onClick={() => void saveEdit()}>{saving ? 'Saving…' : 'Save Changes'}</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };
@@ -1003,7 +1078,8 @@ const ClientsPanel: React.FC = () => {
             <Input label="Street" value={addForm.addressStreet} onChange={e => setAddForm(f => ({ ...f, addressStreet: e.target.value }))} placeholder="Katipunan Ave" />
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <Input label="Barangay" value={addForm.addressBarangay} onChange={e => setAddForm(f => ({ ...f, addressBarangay: e.target.value }))} placeholder="Barangay San Antonio" />
+            <Input label="Barangay" value={addForm.addressBarangay} onChange={e => setAddForm(f => ({ ...f, addressBarangay: e.target.value }))} placeholder="Type or pick" list="add-client-brgy" />
+            <datalist id="add-client-brgy">{barangaysFor(addForm.city).map(b => <option key={b} value={b} />)}</datalist>
             <Input label="Landmark" value={addForm.addressLandmark} onChange={e => setAddForm(f => ({ ...f, addressLandmark: e.target.value }))} placeholder="near covered court" />
           </div>
           <Button variant="primary" fullWidth onClick={handleAddClient}>Add Client</Button>

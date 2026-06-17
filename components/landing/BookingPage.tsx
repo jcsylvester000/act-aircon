@@ -6,6 +6,7 @@ import { useStore, SERVICE_PRICING, QUOTE_REQUIRED_SERVICES } from '@/store';
 import type { ServiceType, ACType, CoverageCity, TimeSlot } from '@/store';
 import { Button, Input, Select, Textarea, Toast } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
+import { barangaysFor } from '@/lib/barangays';
 
 // Actual ACT service area — South Metro Manila / South Laguna
 const CITIES: CoverageCity[] = ['Biñan', 'San Pedro', 'Sta. Rosa', 'Cabuyao', 'Muntinlupa', 'Carmona', 'GMA Cavite'];
@@ -401,7 +402,8 @@ const BookingPage: React.FC = () => {
               </div>
               <Input label="House / Unit / Block & Lot *" value={blockLot} onChange={e => setBlockLot(e.target.value)} placeholder="e.g. Blk 12 Lot 5, Unit 301" />
               <Input label="Street *" value={street} onChange={e => setStreet(e.target.value)} placeholder="e.g. Katipunan Ave" />
-              <Input label="Barangay *" value={barangay} onChange={e => setBarangay(e.target.value)} placeholder="e.g. Barangay San Antonio" />
+              <Input label="Barangay *" value={barangay} onChange={e => setBarangay(e.target.value)} placeholder="Type or pick your barangay" list="brgy-options" hint="Pick from the list for your city, or type it if not listed." />
+              <datalist id="brgy-options">{barangaysFor(city).map(b => <option key={b} value={b} />)}</datalist>
               <Select label="City *" value={city} onChange={e => setCity(e.target.value as CoverageCity)}
                 options={CITIES.map(c => ({ value: c, label: c }))} />
               <Input label="Landmark (optional)" value={landmark} onChange={e => setLandmark(e.target.value)} placeholder="e.g. across from the covered court, near SM" hint="Helps the technician find you faster." />
