@@ -38,8 +38,8 @@ export async function middleware(req: NextRequest) {
   if (!pathname.startsWith('/api')) return NextResponse.next();
   if (PUBLIC_PATHS.has(pathname)) return NextResponse.next();
 
-  // Scheduled archive job: allow with the cron secret header
-  if (pathname === '/api/messages/archive' && req.method === 'POST') {
+  // Scheduled jobs: allow with the cron secret header
+  if (req.method === 'POST' && (pathname === '/api/messages/archive' || pathname === '/api/reminders/run')) {
     const cronKey = req.headers.get('x-cron-key');
     if (cronKey && process.env.CRON_SECRET && cronKey === process.env.CRON_SECRET) {
       return NextResponse.next();

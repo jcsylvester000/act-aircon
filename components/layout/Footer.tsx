@@ -12,8 +12,8 @@ const Footer: React.FC = () => {
       title: 'Services',
       links: [
         { label: 'Basic Cleaning', path: '/services' },
-        { label: 'Deep Clean / Chemical Wash', path: '/services' },
-        { label: 'Freon Recharge', path: '/services' },
+        { label: 'Pull-down / Deep Clean', path: '/services' },
+        { label: 'Refrigerant / Freon Charging', path: '/services' },
         { label: 'Diagnostics', path: '/services' },
         { label: 'Installation', path: '/services' },
       ],

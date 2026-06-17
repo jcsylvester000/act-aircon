@@ -108,7 +108,10 @@ const BookingPage: React.FC = () => {
   const [serviceType, setServiceType] = useState<ServiceType>('Basic Cleaning');
   const [acType, setAcType] = useState<ACType>('Split Type');
   const [units, setUnits] = useState(1);
-  const [address, setAddress] = useState('');
+  const [blockLot, setBlockLot] = useState('');
+  const [street, setStreet] = useState('');
+  const [barangay, setBarangay] = useState('');
+  const [landmark, setLandmark] = useState('');
   const [city, setCity] = useState<CoverageCity>('Biñan');
   const [specialInstructions, setSpecialInstructions] = useState('');
   const [preferredDate, setPreferredDate] = useState('');
@@ -117,6 +120,7 @@ const BookingPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [completedJob, setCompletedJob] = useState<ReturnType<typeof addJob> | null>(null);
   const [preferredTechId, setPreferredTechId] = useState('');
+  const composedAddress = [blockLot.trim(), street.trim(), barangay.trim()].filter(Boolean).join(', ') + (landmark.trim() ? ` (landmark: ${landmark.trim()})` : '');
 
   const isQuote = QUOTE_REQUIRED_SERVICES.includes(serviceType);
 
@@ -125,7 +129,11 @@ const BookingPage: React.FC = () => {
     if (!currentUser) {
       router.push('/login?redirect=/book');
     } else {
-      if (currentUser.address) setAddress(currentUser.address);
+      if (currentUser.addressBlockLot) setBlockLot(currentUser.addressBlockLot);
+      if (currentUser.addressStreet) setStreet(currentUser.addressStreet);
+      else if (currentUser.address) setStreet(currentUser.address); // fall back to legacy single-line address
+      if (currentUser.addressBarangay) setBarangay(currentUser.addressBarangay);
+      if (currentUser.addressLandmark) setLandmark(currentUser.addressLandmark);
       if (currentUser.city) setCity(currentUser.city as CoverageCity || 'Biñan');
       // Pre-select preferred tech if client has one
       if (currentUser.preferredTechnicianId) setPreferredTechId(currentUser.preferredTechnicianId);
@@ -175,7 +183,11 @@ const BookingPage: React.FC = () => {
       clientName: `${currentUser.firstName} ${currentUser.lastName}`,
       serviceType, acType,
       numberOfUnits: units,
-      serviceAddress: address, city,
+      serviceAddress: composedAddress, city,
+      addressBlockLot: blockLot.trim() || undefined,
+      addressStreet: street.trim() || undefined,
+      addressBarangay: barangay.trim() || undefined,
+      addressLandmark: landmark.trim() || undefined,
       preferredDate, timeSlot,
       totalPrice, reservationFee: 0, balanceDue,
       paymentStatus: isQuote ? 'Unpaid' : (paymentMethod === 'Cash' ? 'Unpaid' : 'Awaiting Confirmation'),
@@ -308,7 +320,7 @@ const BookingPage: React.FC = () => {
               {/* Fixed-price services */}
               <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--slate)', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 8 }}>Cleaning Services — Fixed Pricing</div>
               <div className="booking-service-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
-                {(['Basic Cleaning', 'Deep Clean / Chemical Wash'] as ServiceType[]).map(s => (
+                {(['Basic Cleaning', 'Pull-down / Deep Clean'] as ServiceType[]).map(s => (
                   <button key={s} onClick={() => setServiceType(s)} style={{
                     padding: 20, borderRadius: 14,
                     border: `2px solid ${serviceType === s ? 'var(--polar)' : 'var(--mist)'}`,
@@ -324,13 +336,16 @@ const BookingPage: React.FC = () => {
                 ))}
               </div>
 
+              <a href="/services#compare" target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', fontSize: 12.5, color: 'var(--polar)', fontWeight: 700, textDecoration: 'none', marginBottom: 16 }}>Not sure which to pick? See Basic vs Pull-down / Deep Clean →</a>
               {/* Quote-based services */}
               <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--slate)', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 8, marginTop: 4 }}>Other Services — Quote Required</div>
               <div className="booking-service-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 24 }}>
                 {([
                   { s: 'AC Installation' as ServiceType, icon: '⚡', desc: 'New unit installation' },
-                  { s: 'Repair & Diagnostics' as ServiceType, icon: '🔧', desc: 'Troubleshooting & fixes' },
-                  { s: 'Refrigerant Recharge' as ServiceType, icon: '❄️', desc: 'Freon / R410A top-up' },
+                  { s: 'Repair' as ServiceType, icon: '🔧', desc: 'Parts replacement & fixes' },
+                  { s: 'Diagnostics / Check-up' as ServiceType, icon: '🔍', desc: 'Fault diagnosis & check-up' },
+                  { s: 'Refrigerant / Freon Charging' as ServiceType, icon: '❄️', desc: 'Freon / R410A charging' },
+                  { s: 'Dismantle' as ServiceType, icon: '🪛', desc: 'Unit dismantling / uninstall' },
                 ]).map(({ s, icon, desc }) => (
                   <button key={s} onClick={() => setServiceType(s)} style={{ padding: '16px 12px', borderRadius: 14, border: `2px solid ${serviceType === s ? '#F59E0B' : 'var(--mist)'}`, background: serviceType === s ? '#FFFBEB' : 'white', cursor: 'pointer', textAlign: 'left', transition: 'all 0.2s' }}>
                     <div style={{ fontSize: 24, marginBottom: 6 }}>{icon}</div>
@@ -384,9 +399,12 @@ const BookingPage: React.FC = () => {
                 <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700, color: 'var(--midnight)', marginBottom: 4 }}>Where should we go?</h3>
                 <p style={{ fontSize: 13, color: 'var(--slate)' }}>We&apos;ll send a certified technician to your address.</p>
               </div>
-              <Input label="Full Service Address *" value={address} onChange={e => setAddress(e.target.value)} placeholder="e.g. 45 Katipunan Ave, Unit 301, Barangay Blue Ridge" hint="Include unit number, floor, building name, and barangay." />
+              <Input label="House / Unit / Block & Lot *" value={blockLot} onChange={e => setBlockLot(e.target.value)} placeholder="e.g. Blk 12 Lot 5, Unit 301" />
+              <Input label="Street *" value={street} onChange={e => setStreet(e.target.value)} placeholder="e.g. Katipunan Ave" />
+              <Input label="Barangay *" value={barangay} onChange={e => setBarangay(e.target.value)} placeholder="e.g. Barangay San Antonio" />
               <Select label="City *" value={city} onChange={e => setCity(e.target.value as CoverageCity)}
                 options={CITIES.map(c => ({ value: c, label: c }))} />
+              <Input label="Landmark (optional)" value={landmark} onChange={e => setLandmark(e.target.value)} placeholder="e.g. across from the covered court, near SM" hint="Helps the technician find you faster." />
               <Textarea label="Special Instructions (optional)" value={specialInstructions} onChange={e => setSpecialInstructions(e.target.value)}
                 placeholder="Gate code, parking instructions, unit location inside building, pet in yard, etc." />
               <div style={{ background: 'var(--breeze)', borderRadius: 12, padding: '12px 16px', fontSize: 13, color: 'var(--polar)', display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -434,9 +452,16 @@ const BookingPage: React.FC = () => {
                   {technicians.filter(t => t.active).map(tech => (
                     <button key={tech.id} onClick={() => setPreferredTechId(tech.id)} style={{ padding: '10px 14px', borderRadius: 10, border: `2px solid ${preferredTechId === tech.id ? 'var(--polar)' : 'var(--mist)'}`, background: preferredTechId === tech.id ? 'var(--breeze)' : 'white', cursor: 'pointer', textAlign: 'left', fontFamily: 'var(--font-body)', transition: 'all 0.15s' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <div>
-                          <div style={{ fontSize: 14, fontWeight: 700, color: preferredTechId === tech.id ? 'var(--polar)' : 'var(--midnight)' }}>{tech.fullName}</div>
-                          <div style={{ fontSize: 12, color: 'var(--slate)', marginTop: 2 }}>{tech.skillLevel} · ⭐ {tech.averageRating} · {tech.totalJobsCompleted} jobs · {tech.coverageCities.slice(0, 2).join(', ')}</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                          {tech.photoUrl ? (
+                            <img src={tech.photoUrl} alt={tech.fullName} style={{ width: 44, height: 44, borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--mist)', flexShrink: 0 }} />
+                          ) : (
+                            <div style={{ width: 44, height: 44, borderRadius: '50%', background: 'var(--polar)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 17, flexShrink: 0 }}>{tech.fullName[0]}</div>
+                          )}
+                          <div>
+                            <div style={{ fontSize: 14, fontWeight: 700, color: preferredTechId === tech.id ? 'var(--polar)' : 'var(--midnight)' }}>{tech.fullName}</div>
+                            <div style={{ fontSize: 12, color: 'var(--slate)', marginTop: 2 }}>{tech.skillLevel} · ⭐ {tech.averageRating} · {tech.totalJobsCompleted} jobs · {tech.coverageCities.slice(0, 2).join(', ')}</div>
+                          </div>
                         </div>
                         {currentUser?.preferredTechnicianId === tech.id && <span style={{ fontSize: 11, background: '#EDE9FE', color: '#5B21B6', padding: '2px 8px', borderRadius: 99, fontWeight: 700, flexShrink: 0 }}>★ Your usual tech</span>}
                       </div>
@@ -466,7 +491,7 @@ const BookingPage: React.FC = () => {
                   { l: 'Units', v: `${units} unit${units > 1 ? 's' : ''}` },
                 ]},
                 { section: '📍 Location', items: [
-                  { l: 'Address', v: address },
+                  { l: 'Address', v: composedAddress },
                   { l: 'City', v: city },
                   ...(specialInstructions ? [{ l: 'Notes', v: specialInstructions }] : []),
                 ]},
@@ -565,7 +590,7 @@ const BookingPage: React.FC = () => {
             )}
             {step < 4 ? (
               <Button variant="primary" onClick={() => {
-                if (step === 1 && !address.trim()) { showToast('Please enter your service address.', 'error'); return; }
+                if (step === 1 && (!blockLot.trim() || !street.trim() || !barangay.trim())) { showToast('Please complete your address — house/block, street, and barangay are required.', 'error'); return; }
                 if (step === 2 && !preferredDate) { showToast('Please select a preferred date.', 'error'); return; }
                 setStep(step + 1);
               }}>

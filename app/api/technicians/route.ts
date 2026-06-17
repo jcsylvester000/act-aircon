@@ -13,12 +13,13 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const body = fromApp(await req.json());
-    const { fullName, phone, type, skillLevel, coverageCities } = body;
+    const { fullName, phone, type, skillLevel, coverageCities, photoUrl } = body;
     if (!fullName || !phone) return fail('fullName and phone are required.');
     const tech = await prisma.technician.create({
       data: {
         ...(body.id ? { id: String(body.id) } : {}),
         fullName, phone,
+        photoUrl: photoUrl ? String(photoUrl) : null,
         type: type || 'Outsource',
         skillLevel: skillLevel || 'Junior',
         coverageCities: coverageCities || [],

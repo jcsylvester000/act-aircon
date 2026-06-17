@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useStore, QUICK_REPLY_TEMPLATES } from '@/store';
-import type { Job, Technician, Message, ServiceInvoice, BillingStatement } from '@/store';
+import type { Job, Technician, Message, ServiceInvoice, BillingStatement, User } from '@/store';
 import { Button, Badge, Card, StatCard, Modal, Select, Input, Toast } from '@/components/ui';
 import InvoiceCard from '@/components/billing/InvoiceCard';
 import BillingCard from '@/components/billing/BillingCard';
@@ -436,7 +436,7 @@ const JobsPanel: React.FC<{ jobs: Job[]; technicians: Technician[]; onNav?: (pan
           <div>
             <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--slate)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Service Type</div>
             <select value={newBooking.serviceType} onChange={e => setNewBooking(b => ({ ...b, serviceType: e.target.value }))} style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1.5px solid var(--border)', fontFamily: 'var(--font-body)', fontSize: 14 }}>
-              {(['Basic Cleaning', 'Deep Clean / Chemical Wash', 'AC Installation', 'Repair & Diagnostics', 'Refrigerant Recharge'] as const).map(s => <option key={s} value={s}>{s}</option>)}
+              {(['Basic Cleaning', 'Pull-down / Deep Clean', 'AC Installation', 'Repair', 'Diagnostics / Check-up', 'Refrigerant / Freon Charging', 'Dismantle'] as const).map(s => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
           <div>
@@ -590,12 +590,12 @@ const JobsPanel: React.FC<{ jobs: Job[]; technicians: Technician[]; onNav?: (pan
 const TechniciansPanel: React.FC<{ technicians: Technician[] }> = ({ technicians }) => {
   const { updateTechnician, addTechnician } = useStore();
   const [showAdd, setShowAdd] = useState(false);
-  const [form, setForm] = useState({ fullName: '', phone: '', type: 'Outsourced', skillLevel: 'Junior', coverageCities: ['Biñan'] });
+  const [form, setForm] = useState({ fullName: '', phone: '', type: 'Outsourced', skillLevel: 'Junior', coverageCities: ['Biñan'], photoUrl: '' });
 
   const handleAdd = () => {
     addTechnician({ ...form as any, isAvailable: true, active: true, averageRating: 0, totalJobsCompleted: 0 });
     setShowAdd(false);
-    setForm({ fullName: '', phone: '', type: 'Outsourced', skillLevel: 'Junior', coverageCities: ['Biñan'] });
+    setForm({ fullName: '', phone: '', type: 'Outsourced', skillLevel: 'Junior', coverageCities: ['Biñan'], photoUrl: '' });
   };
 
   return (
@@ -609,9 +609,13 @@ const TechniciansPanel: React.FC<{ technicians: Technician[] }> = ({ technicians
           <Card key={tech.id}>
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'var(--polar)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 700 }}>
-                  {tech.fullName[0]}
-                </div>
+                {tech.photoUrl ? (
+                  <img src={tech.photoUrl} alt={tech.fullName} style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--mist)' }} />
+                ) : (
+                  <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'var(--polar)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 700 }}>
+                    {tech.fullName[0]}
+                  </div>
+                )}
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--ink)' }}>{tech.fullName}</div>
                   <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
@@ -642,6 +646,9 @@ const TechniciansPanel: React.FC<{ technicians: Technician[] }> = ({ technicians
               <Button variant="ghost" size="sm" onClick={() => updateTechnician(tech.id, { isAvailable: !tech.isAvailable })}>
                 {tech.isAvailable ? 'Set Busy' : 'Set Available'}
               </Button>
+              <Button variant="ghost" size="sm" onClick={() => { const url = window.prompt('Technician photo URL (leave blank to remove):', tech.photoUrl || ''); if (url !== null) updateTechnician(tech.id, { photoUrl: url.trim() || undefined }); }}>
+                {tech.photoUrl ? 'Edit Photo' : 'Set Photo'}
+              </Button>
               {tech.active ? (
                 <Button variant="danger" size="sm" onClick={() => updateTechnician(tech.id, { active: false })}>Deactivate</Button>
               ) : (
@@ -656,6 +663,7 @@ const TechniciansPanel: React.FC<{ technicians: Technician[] }> = ({ technicians
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <Input label="Full Name" value={form.fullName} onChange={e => setForm(f => ({ ...f, fullName: e.target.value }))} placeholder="Mark Santos" />
           <Input label="Phone" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="09171234567" />
+          <Input label="Photo URL (optional)" value={form.photoUrl} onChange={e => setForm(f => ({ ...f, photoUrl: e.target.value }))} placeholder="https://… (paste a hosted image link)" hint="Shown to clients when they pick a technician." />
           <Select label="Type" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}
             options={[{ value: 'Inhouse', label: 'Inhouse' }, { value: 'Outsource', label: 'Outsource' }]} />
           <Select label="Skill Level" value={form.skillLevel} onChange={e => setForm(f => ({ ...f, skillLevel: e.target.value }))}
@@ -789,11 +797,14 @@ const CatalogPanel: React.FC = () => {
     { name: 'Basic Cleaning — Split Type', clientPrice: 1500, contractorRate: 1100, fee: 300, interval: 90, active: true },
     { name: 'Basic Cleaning — Window Type', clientPrice: 1200, contractorRate: 900, fee: 300, interval: 90, active: true },
     { name: 'Basic Cleaning — Cassette Type', clientPrice: 1800, contractorRate: 1300, fee: 300, interval: 90, active: true },
-    { name: 'Deep Clean / Chemical Wash — Split Type', clientPrice: 2500, contractorRate: 1800, fee: 500, interval: 180, active: true },
-    { name: 'Deep Clean / Chemical Wash — Window Type', clientPrice: 2000, contractorRate: 1400, fee: 500, interval: 180, active: true },
-    { name: 'Deep Clean / Chemical Wash — Cassette Type', clientPrice: 3000, contractorRate: 2200, fee: 500, interval: 180, active: true },
-    { name: 'Freon Recharge', clientPrice: 4000, contractorRate: 2500, fee: 500, interval: 0, active: true },
-    { name: 'Diagnostics', clientPrice: 1200, contractorRate: 750, fee: 300, interval: 0, active: true },
+    { name: 'Pull-down / Deep Clean — Split Type', clientPrice: 2500, contractorRate: 1800, fee: 500, interval: 180, active: true },
+    { name: 'Pull-down / Deep Clean — Window Type', clientPrice: 2000, contractorRate: 1400, fee: 500, interval: 180, active: true },
+    { name: 'Pull-down / Deep Clean — Cassette Type', clientPrice: 3000, contractorRate: 2200, fee: 500, interval: 180, active: true },
+    { name: 'Refrigerant / Freon Charging', clientPrice: 4000, contractorRate: 2500, fee: 500, interval: 0, active: true },
+    { name: 'Diagnostics / Check-up', clientPrice: 1200, contractorRate: 750, fee: 300, interval: 0, active: true },
+    { name: 'Repair', clientPrice: 0, contractorRate: 0, fee: 0, interval: 0, active: true },
+    { name: 'Dismantle', clientPrice: 0, contractorRate: 0, fee: 0, interval: 0, active: true },
+    { name: 'AC Installation', clientPrice: 0, contractorRate: 0, fee: 0, interval: 0, active: true },
   ];
 
   return (
@@ -834,16 +845,42 @@ const CatalogPanel: React.FC = () => {
 
 // ─── CLIENTS PANEL ────────────────────────────────────────────────────────────
 const ClientsPanel: React.FC = () => {
-  const { users, jobs, sendMessage } = useStore();
+  const { users, jobs, sendMessage, addUserAsAdmin } = useStore();
   const clients = users.filter(u => u.role === 'client');
   const [selectedClient, setSelectedClient] = useState<(typeof users)[0] | null>(null);
   const [clientToast, setClientToast] = useState<{ message: string; type: 'success' | 'error' | 'info' | 'warning'; visible: boolean }>({ message: '', type: 'success', visible: false });
   const showClientToast = (msg: string, type: 'success' | 'error' | 'info' | 'warning' = 'success') => { setClientToast({ message: msg, type, visible: true }); setTimeout(() => setClientToast(t => ({ ...t, visible: false })), 3000); };
+  const [showAdd, setShowAdd] = useState(false);
+  const [addForm, setAddForm] = useState({ firstName: '', lastName: '', email: '', phone: '', password: '', clientType: 'Residential', city: 'Biñan', acUnits: '1', leadSource: 'Referral', addressBlockLot: '', addressStreet: '', addressBarangay: '', addressLandmark: '' });
+  const handleAddClient = () => {
+    if (!addForm.firstName.trim() || !addForm.email.trim() || !addForm.phone.trim()) { showClientToast('First name, email, and phone are required.', 'error'); return; }
+    if (addForm.password.trim() && addForm.password.trim().length < 6) { showClientToast('Password must be at least 6 characters.', 'error'); return; }
+    if (users.some(u => u.email.toLowerCase() === addForm.email.trim().toLowerCase())) { showClientToast('A user with this email already exists.', 'error'); return; }
+    addUserAsAdmin({
+      firstName: addForm.firstName.trim(), lastName: addForm.lastName.trim(),
+      email: addForm.email.trim().toLowerCase(), phone: addForm.phone.trim(),
+      password: addForm.password.trim() || undefined,
+      clientType: addForm.clientType as 'Residential' | 'Commercial',
+      city: addForm.city,
+      acUnits: Number(addForm.acUnits) || 1,
+      leadSource: addForm.leadSource as User['leadSource'],
+      addressBlockLot: addForm.addressBlockLot.trim() || undefined,
+      addressStreet: addForm.addressStreet.trim() || undefined,
+      addressBarangay: addForm.addressBarangay.trim() || undefined,
+      addressLandmark: addForm.addressLandmark.trim() || undefined,
+    });
+    showClientToast(addForm.password.trim() ? `Client added. Share their login — ${addForm.email.trim()} / ${addForm.password.trim()}` : 'Client added. Set a password (Edit) so they can sign in.', 'success');
+    setShowAdd(false);
+    setAddForm({ firstName: '', lastName: '', email: '', phone: '', password: '', clientType: 'Residential', city: 'Biñan', acUnits: '1', leadSource: 'Referral', addressBlockLot: '', addressStreet: '', addressBarangay: '', addressLandmark: '' });
+  };
 
   return (
     <div>
       <Toast {...clientToast} />
-      <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 800, color: 'var(--midnight)', marginBottom: 24 }}>Clients</h2>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
+        <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 800, color: 'var(--midnight)' }}>Clients</h2>
+        <Button variant="primary" size="sm" onClick={() => setShowAdd(true)}>+ Add Client</Button>
+      </div>
       <div className="admin-table-wrap" style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', background: 'white', borderRadius: 16, overflow: 'hidden', border: '1px solid var(--mist)' }}>
           <thead style={{ background: 'var(--cloud)' }}>
@@ -940,6 +977,37 @@ const ClientsPanel: React.FC = () => {
             </div>
           );
         })()}
+      </Modal>
+
+      {/* Add Client (manual) */}
+      <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add Client" maxWidth={560}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <p style={{ fontSize: 13, color: 'var(--slate)', margin: 0 }}>Add a client manually (e.g. an existing customer). Set a password so they can sign in — clients who register in the app are added automatically.</p>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <Input label="First Name *" value={addForm.firstName} onChange={e => setAddForm(f => ({ ...f, firstName: e.target.value }))} placeholder="Juan" />
+            <Input label="Last Name" value={addForm.lastName} onChange={e => setAddForm(f => ({ ...f, lastName: e.target.value }))} placeholder="Dela Cruz" />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <Input label="Email *" type="email" value={addForm.email} onChange={e => setAddForm(f => ({ ...f, email: e.target.value }))} placeholder="juan@email.com" />
+            <Input label="Phone *" value={addForm.phone} onChange={e => setAddForm(f => ({ ...f, phone: e.target.value }))} placeholder="09171234567" />
+          </div>
+          <Input label="Password (they use this to sign in)" type="text" value={addForm.password} onChange={e => setAddForm(f => ({ ...f, password: e.target.value }))} placeholder="min 6 characters — share it with the client" hint="Leave blank to add as a record only; set a password later so they can log in." />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+            <Select label="Type" value={addForm.clientType} onChange={e => setAddForm(f => ({ ...f, clientType: e.target.value }))} options={[{ value: 'Residential', label: 'Residential' }, { value: 'Commercial', label: 'Commercial' }]} />
+            <Select label="City" value={addForm.city} onChange={e => setAddForm(f => ({ ...f, city: e.target.value }))} options={(['Biñan', 'San Pedro', 'Sta. Rosa', 'Cabuyao', 'Muntinlupa', 'Carmona', 'GMA Cavite']).map(c => ({ value: c, label: c }))} />
+            <Input label="AC Units" type="number" value={addForm.acUnits} onChange={e => setAddForm(f => ({ ...f, acUnits: e.target.value }))} />
+          </div>
+          <Select label="Lead Source" value={addForm.leadSource} onChange={e => setAddForm(f => ({ ...f, leadSource: e.target.value }))} options={[{ value: 'Referral', label: 'Referral' }, { value: 'Organic', label: 'Organic' }, { value: 'Facebook', label: 'Facebook' }, { value: 'Walk-in', label: 'Walk-in' }, { value: 'Other', label: 'Other' }]} />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <Input label="House / Block & Lot" value={addForm.addressBlockLot} onChange={e => setAddForm(f => ({ ...f, addressBlockLot: e.target.value }))} placeholder="Blk 12 Lot 5" />
+            <Input label="Street" value={addForm.addressStreet} onChange={e => setAddForm(f => ({ ...f, addressStreet: e.target.value }))} placeholder="Katipunan Ave" />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <Input label="Barangay" value={addForm.addressBarangay} onChange={e => setAddForm(f => ({ ...f, addressBarangay: e.target.value }))} placeholder="Barangay San Antonio" />
+            <Input label="Landmark" value={addForm.addressLandmark} onChange={e => setAddForm(f => ({ ...f, addressLandmark: e.target.value }))} placeholder="near covered court" />
+          </div>
+          <Button variant="primary" fullWidth onClick={handleAddClient}>Add Client</Button>
+        </div>
       </Modal>
     </div>
   );

@@ -34,10 +34,12 @@ export function serialize(v: unknown): unknown {
 const KEY_TO_APP: Record<string, string> = {
   // ServiceType
   BasicCleaning: 'Basic Cleaning',
-  DeepClean: 'Deep Clean / Chemical Wash',
+  DeepClean: 'Pull-down / Deep Clean',
   ACInstallation: 'AC Installation',
-  RepairDiagnostics: 'Repair & Diagnostics',
-  RefrigerantRecharge: 'Refrigerant Recharge',
+  Repair: 'Repair',
+  Diagnostics: 'Diagnostics / Check-up',
+  RefrigerantRecharge: 'Refrigerant / Freon Charging',
+  Dismantle: 'Dismantle',
   // CoverageCity
   Binan: 'Biñan',
   SanPedro: 'San Pedro',

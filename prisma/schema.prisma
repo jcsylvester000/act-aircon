@@ -35,10 +35,12 @@ enum CoverageCity {
 
 enum ServiceType {
   BasicCleaning       @map("Basic Cleaning")
-  DeepClean           @map("Deep Clean / Chemical Wash")
+  DeepClean           @map("Pull-down / Deep Clean")
   ACInstallation      @map("AC Installation")
-  RepairDiagnostics   @map("Repair & Diagnostics")
-  RefrigerantRecharge @map("Refrigerant Recharge")
+  Repair              @map("Repair")
+  Diagnostics         @map("Diagnostics / Check-up")
+  RefrigerantRecharge @map("Refrigerant / Freon Charging")
+  Dismantle           @map("Dismantle")
 }
 
 enum JobStatus {
@@ -157,6 +159,11 @@ model Client {
   passwordHash            String
   phone                   String
   address                 String?
+  addressBlockLot         String?
+  addressStreet           String?
+  addressBarangay         String?
+  addressLandmark         String?
+  adminCreated            Boolean   @default(false)
   city                    CoverageCity?
   clientType              ClientType?
   acUnits                 Int?
@@ -188,6 +195,7 @@ model Technician {
   id                 String         @id @default(cuid())
   fullName           String
   phone              String
+  photoUrl           String?
   type               TechnicianType @default(Outsource)
   skillLevel         SkillLevel     @default(Junior)
   coverageCities     CoverageCity[]
@@ -213,6 +221,8 @@ model ServiceCatalogItem {
   serviceType     ServiceType @unique
   name            String
   description     String?
+  imageUrl        String?
+  videoUrl        String?
   // Pricing: fixed per-unit for cleans; quote-required services keep null
   pricePerUnitWindow   Decimal? @db.Decimal(10, 2)
   pricePerUnitSplit    Decimal? @db.Decimal(10, 2)
@@ -236,6 +246,10 @@ model Job {
   acType                 String
   numberOfUnits          Int           @default(1)
   serviceAddress         String
+  addressBlockLot        String?
+  addressStreet          String?
+  addressBarangay        String?
+  addressLandmark        String?
   city                   CoverageCity
   preferredDate          DateTime      @db.Date
   timeSlot               TimeSlot      @default(AM)

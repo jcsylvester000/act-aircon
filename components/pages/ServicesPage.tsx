@@ -4,6 +4,7 @@ import React from 'react';
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/store';
 import { Button } from '@/components/ui';
+import ServiceComparison from './ServiceComparison';
 
 const ServicesPage: React.FC = () => {
   const router = useRouter();
@@ -27,7 +28,7 @@ const ServicesPage: React.FC = () => {
     },
     {
       icon: '💧',
-      title: 'Deep Cleaning',
+      title: 'Pull-down / Deep Clean',
       subtitle: 'Chemical wash & full overhaul',
       description: 'A thorough chemical wash of all components including evaporator coil, blower wheel, and drain lines. Removes mold, bacteria, and built-up grime for peak efficiency.',
       features: ['Chemical coil wash', 'Blower wheel cleaning', 'Drain line flush', 'Refrigerant top-up check', 'Detailed efficiency report', 'Service certificate'],
@@ -36,19 +37,39 @@ const ServicesPage: React.FC = () => {
       badge: 'Best Value',
     },
     {
+      icon: '🔍',
+      title: 'Diagnostics / Check-up',
+      subtitle: 'Fault diagnosis & performance check',
+      description: 'Full diagnostic assessment for units not cooling properly, making unusual noises, or leaking. We identify the root cause and recommend the right fix.',
+      features: ['Full diagnostic check', 'Error code reading', 'Performance assessment', 'Written recommendation', 'Quote for any repair needed'],
+      pricing: null,
+      duration: '30–60 min',
+      badge: null,
+    },
+    {
       icon: '🔧',
-      title: 'Repair & Diagnostics',
-      subtitle: 'Troubleshooting & parts replacement',
-      description: 'Full diagnostic assessment for units not cooling properly, making unusual noises, or leaking. Includes labor for minor repairs; parts billed separately.',
-      features: ['Full diagnostic check', 'Error code reading', 'Minor repairs included', 'Parts sourcing assistance', 'Follow-up recommendation'],
+      title: 'Repair',
+      subtitle: 'Parts replacement & fault repair',
+      description: 'Repair service for diagnosed faults — fan motor, capacitor, compressor, PCB, drainage, and more. Labor quoted per job; parts billed separately.',
+      features: ['Fault repair', 'Parts replacement', 'Fan motor / capacitor / compressor', 'Drainage fixes', 'Post-repair test'],
       pricing: null,
       duration: 'Varies',
       badge: null,
     },
     {
+      icon: '🪛',
+      title: 'Dismantle',
+      subtitle: 'Uninstall / relocation prep',
+      description: 'Safe dismantling and uninstallation of an existing unit for relocation, repair, or disposal — handled by accredited technicians.',
+      features: ['Safe uninstallation', 'Refrigerant recovery', 'Mounting removal', 'Relocation-ready packing', 'Site clean-up'],
+      pricing: null,
+      duration: '45–90 min',
+      badge: null,
+    },
+    {
       icon: '❄️',
-      title: 'Refrigerant Recharge',
-      subtitle: 'Freon / R410A top-up',
+      title: 'Refrigerant / Freon Charging',
+      subtitle: 'Freon / R410A charging',
       description: 'Refrigerant leak detection and recharging service. We test for leaks first before adding refrigerant to ensure long-lasting results.',
       features: ['Leak detection test', 'Refrigerant recharge', 'Pressure test', 'Post-service check', 'Report & recommendation'],
       pricing: null,
@@ -181,6 +202,8 @@ const ServicesPage: React.FC = () => {
           </Button>
         </div>
       </div>
+
+      <ServiceComparison />
     </div>
   );
 };

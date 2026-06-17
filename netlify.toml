@@ -15,3 +15,7 @@
 # Daily 7-day chat retention job → POST /api/messages/archive
 [functions."archive-chats"]
   schedule = "0 18 * * *"   # 18:00 UTC = 2:00 AM Philippine time daily
+
+# Daily due-for-cleaning reminders → POST /api/reminders/run
+[functions."remind-due-clients"]
+  schedule = "0 1 * * *"   # 01:00 UTC = 9:00 AM Philippine time daily

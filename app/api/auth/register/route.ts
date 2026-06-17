@@ -7,7 +7,7 @@ import bcrypt from 'bcryptjs';
 export async function POST(req: Request) {
   try {
     const body = fromApp(await req.json());
-    const { firstName, lastName, email, password, phone, address, city, clientType, acUnits } = body;
+    const { firstName, lastName, email, password, phone, address, city, clientType, acUnits, leadSource } = body;
     if (!firstName || !lastName || !email || !password || !phone) {
       return fail('firstName, lastName, email, password, and phone are required.');
     }
@@ -26,11 +26,20 @@ export async function POST(req: Request) {
         city: city || null,
         clientType: clientType || null,
         acUnits: acUnits ? Number(acUnits) : null,
+        leadSource: (leadSource as never) || null,
+        adminCreated: Boolean(body.adminCreated ?? false),
+        addressBlockLot: body.addressBlockLot ? String(body.addressBlockLot) : null,
+        addressStreet: body.addressStreet ? String(body.addressStreet) : null,
+        addressBarangay: body.addressBarangay ? String(body.addressBarangay) : null,
+        addressLandmark: body.addressLandmark ? String(body.addressLandmark) : null,
       },
     });
     const { passwordHash: _ph, ...safe } = user;
     const res = NextResponse.json({ ok: true, data: serialize(toApp(safe)) }, { status: 201 });
-    res.headers.set('Set-Cookie', createSessionCookie(user.id, user.role));
+    // Only start a session for genuine self-registration. When an admin creates an
+    // account on behalf of a client/operator, keep the admin's own session intact.
+    const createdByAdmin = readSession(req)?.role === 'admin';
+    if (!createdByAdmin) res.headers.set('Set-Cookie', createSessionCookie(user.id, user.role));
     return res;
   } catch (e) {
     return fail(e instanceof Error ? e.message : 'Registration failed.', 500);

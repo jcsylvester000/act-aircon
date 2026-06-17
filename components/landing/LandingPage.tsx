@@ -93,7 +93,7 @@ const PriceCard: React.FC = () => {
     { service: 'Basic Clean', type: 'Split Type', price: '₱1,500', freq: 'Quarterly' },
     { service: 'Deep Clean', type: 'Split Type', price: '₱2,500', freq: 'Bi-annual' },
     { service: 'Deep Clean', type: 'Cassette', price: '₱3,000', freq: 'Bi-annual' },
-    { service: 'Freon Recharge', type: 'All types', price: '₱3,000+', freq: 'As needed' },
+    { service: 'Refrigerant / Freon Charging', type: 'All types', price: '₱3,000+', freq: 'As needed' },
   ];
   return (
     <div className="anim-fade-up d-400 hero-price-card" style={{
@@ -375,8 +375,8 @@ const LandingPage: React.FC = () => {
           <SectionHeader className="section-header-mb" eyebrow="Our Services" title="Transparent Pricing, Every Time" subtitle="No surprises. Every peso is declared before a technician is dispatched. Price is per unit, calculated at booking." />
           <div className="services-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 24 }}>
             <ServiceCard title="Basic Cleaning" icon="🧹" delay={0} badge="Most Popular" desc="Thorough clean of filters, coils, and drainage. Prevents mold and keeps your unit running at full efficiency." prices={[{ type: 'Split Type', price: 1500 }, { type: 'Window Type', price: 1200 }, { type: 'Cassette Type', price: 1800 }]} fee={300} />
-            <ServiceCard title="Deep Clean / Chemical Wash" icon="💧" delay={100} desc="Complete chemical wash and disinfection. Removes stubborn buildup, bacteria, and restores full cooling performance." prices={[{ type: 'Split Type', price: 2500 }, { type: 'Window Type', price: 2000 }, { type: 'Cassette Type', price: 3000 }]} fee={500} />
-            <ServiceCard title="Additional Services" icon="🔧" delay={200} desc="Freon recharge, diagnostics, fan motor replacement, compressor service, and new unit installation." prices={[{ type: 'Freon Recharge', price: 3000 }, { type: 'Diagnostics', price: 800 }, { type: 'Installation', price: 5000 }]} fee={500} />
+            <ServiceCard title="Pull-down / Deep Clean" icon="💧" delay={100} desc="Complete chemical wash and disinfection. Removes stubborn buildup, bacteria, and restores full cooling performance." prices={[{ type: 'Split Type', price: 2500 }, { type: 'Window Type', price: 2000 }, { type: 'Cassette Type', price: 3000 }]} fee={500} />
+            <ServiceCard title="Additional Services" icon="🔧" delay={200} desc="Refrigerant / freon charging, diagnostics / check-up, repair, dismantle, and new unit installation." prices={[{ type: 'Freon Charging', price: 3000 }, { type: 'Diagnostics', price: 800 }, { type: 'Installation', price: 5000 }]} fee={500} />
           </div>
           <div style={{ textAlign: 'center', marginTop: 44 }}>
             <Button variant="secondary" size="lg" onClick={() => router.push('/services')} icon={<span>📋</span>}>View Full Service Catalog</Button>

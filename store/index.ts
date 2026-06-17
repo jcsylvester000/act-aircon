@@ -13,6 +13,11 @@ export interface User {
   phone: string;
   role: UserRole;
   address?: string;
+  addressBlockLot?: string;
+  addressStreet?: string;
+  addressBarangay?: string;
+  addressLandmark?: string;
+  adminCreated?: boolean;
   city?: string;
   clientType?: 'Residential' | 'Commercial';
   acUnits?: number;
@@ -32,7 +37,7 @@ export type JobStatus = 'Pending' | 'Awaiting Payment' | 'Confirmed' | 'Schedule
 export type PaymentStatus = 'Unpaid' | 'Awaiting Confirmation' | 'Fee paid' | 'Fully paid' | 'Refunded';
 export type TimeSlot = 'AM' | 'PM' | 'Flexible';
 // Updated service types based on client feedback — they already offer all four
-export type ServiceType = 'Basic Cleaning' | 'Deep Clean / Chemical Wash' | 'AC Installation' | 'Repair & Diagnostics' | 'Refrigerant Recharge';
+export type ServiceType = 'Basic Cleaning' | 'Pull-down / Deep Clean' | 'AC Installation' | 'Repair' | 'Diagnostics / Check-up' | 'Refrigerant / Freon Charging' | 'Dismantle';
 export type ACType = 'Split Type' | 'Window Type' | 'Cassette Type';
 // Updated to actual coverage area: South Metro Manila / South Laguna
 export type CoverageCity = 'Biñan' | 'San Pedro' | 'Sta. Rosa' | 'Cabuyao' | 'Muntinlupa' | 'Carmona' | 'GMA Cavite';
@@ -45,6 +50,10 @@ export interface Job {
   acType: ACType;
   numberOfUnits: number;
   serviceAddress: string;
+  addressBlockLot?: string;
+  addressStreet?: string;
+  addressBarangay?: string;
+  addressLandmark?: string;
   city: CoverageCity;
   preferredDate: string;
   timeSlot: TimeSlot;
@@ -79,6 +88,7 @@ export interface Technician {
   id: string;
   fullName: string;
   phone: string;
+  photoUrl?: string;
   type: 'Inhouse' | 'Outsource';
   skillLevel: 'Junior' | 'Senior' | 'Lead';
   coverageCities: CoverageCity[];
@@ -339,7 +349,7 @@ interface AppState {
   // Operators / Users
   addOperator: (op: Omit<User, 'id' | 'createdAt' | 'role'> & { password: string }) => void;
   updateOperator: (id: string, updates: Partial<User>) => void;
-  addUserAsAdmin: (data: Partial<User>) => User;  // admin creates client on behalf
+  addUserAsAdmin: (data: Partial<User> & { password?: string }) => User;  // admin creates client on behalf
   updateUser: (id: string, updates: Partial<User>) => void;
 
   // Legacy invoices
@@ -371,7 +381,7 @@ const SERVICE_PRICES: Record<ServiceType, Record<ACType, { price: number; fee: n
     'Window Type': { price: 1200, fee: 300 },
     'Cassette Type': { price: 1800, fee: 300 },
   },
-  'Deep Clean / Chemical Wash': {
+  'Pull-down / Deep Clean': {
     'Split Type': { price: 2500, fee: 500 },
     'Window Type': { price: 2000, fee: 500 },
     'Cassette Type': { price: 3000, fee: 500 },
@@ -382,12 +392,22 @@ const SERVICE_PRICES: Record<ServiceType, Record<ACType, { price: number; fee: n
     'Window Type': { price: 0, fee: 0 },
     'Cassette Type': { price: 0, fee: 0 },
   },
-  'Repair & Diagnostics': {
+  'Repair': {
     'Split Type': { price: 0, fee: 0 },
     'Window Type': { price: 0, fee: 0 },
     'Cassette Type': { price: 0, fee: 0 },
   },
-  'Refrigerant Recharge': {
+  'Diagnostics / Check-up': {
+    'Split Type': { price: 0, fee: 0 },
+    'Window Type': { price: 0, fee: 0 },
+    'Cassette Type': { price: 0, fee: 0 },
+  },
+  'Refrigerant / Freon Charging': {
+    'Split Type': { price: 0, fee: 0 },
+    'Window Type': { price: 0, fee: 0 },
+    'Cassette Type': { price: 0, fee: 0 },
+  },
+  'Dismantle': {
     'Split Type': { price: 0, fee: 0 },
     'Window Type': { price: 0, fee: 0 },
     'Cassette Type': { price: 0, fee: 0 },
@@ -395,7 +415,7 @@ const SERVICE_PRICES: Record<ServiceType, Record<ACType, { price: number; fee: n
 };
 
 // Services that require a custom quote instead of fixed pricing
-export const QUOTE_REQUIRED_SERVICES: ServiceType[] = ['AC Installation', 'Repair & Diagnostics', 'Refrigerant Recharge'];
+export const QUOTE_REQUIRED_SERVICES: ServiceType[] = ['AC Installation', 'Repair', 'Diagnostics / Check-up', 'Refrigerant / Freon Charging', 'Dismantle'];
 
 const generateId = () => Math.random().toString(36).substr(2, 9).toUpperCase();
 
@@ -413,14 +433,14 @@ const daysAhead = (n: number) => { const d = new Date(); d.setDate(d.getDate() +
 
 const seedJobs: Job[] = [
   { id: 'JOB001', clientId: 'CLIENT001', clientName: 'Ana Villanueva', serviceType: 'Basic Cleaning', acType: 'Split Type', numberOfUnits: 2, serviceAddress: '45 Brgy. Sto. Tomas', city: 'Biñan', preferredDate: daysAhead(2), timeSlot: 'AM', totalPrice: 3000, reservationFee: 300, balanceDue: 2700, paymentStatus: 'Fee paid', status: 'Confirmed', technicianId: 'TECH001', technicianName: 'Mark Santos', operatorId: 'OP001', operatorName: 'Maria Santos', createdAt: daysAgo(1), nextDueDate: daysAhead(90), preferredTechnicianId: 'TECH001', preferredTechnicianName: 'Mark Santos' },
-  { id: 'JOB002', clientId: 'CLIENT002', clientName: 'Bong Mendoza', serviceType: 'Deep Clean / Chemical Wash', acType: 'Split Type', numberOfUnits: 3, serviceAddress: '12 San Antonio St', city: 'Sta. Rosa', preferredDate: daysAhead(1), timeSlot: 'PM', totalPrice: 7500, reservationFee: 500, balanceDue: 7000, paymentStatus: 'Awaiting Confirmation', status: 'Awaiting Payment', operatorId: 'OP001', operatorName: 'Maria Santos', createdAt: daysAgo(0), nextDueDate: daysAhead(180) },
+  { id: 'JOB002', clientId: 'CLIENT002', clientName: 'Bong Mendoza', serviceType: 'Pull-down / Deep Clean', acType: 'Split Type', numberOfUnits: 3, serviceAddress: '12 San Antonio St', city: 'Sta. Rosa', preferredDate: daysAhead(1), timeSlot: 'PM', totalPrice: 7500, reservationFee: 500, balanceDue: 7000, paymentStatus: 'Awaiting Confirmation', status: 'Awaiting Payment', operatorId: 'OP001', operatorName: 'Maria Santos', createdAt: daysAgo(0), nextDueDate: daysAhead(180) },
   { id: 'JOB003', clientId: 'CLIENT003', clientName: 'Cris Lim', serviceType: 'Basic Cleaning', acType: 'Window Type', numberOfUnits: 1, serviceAddress: '88 Brgy. Poblacion', city: 'San Pedro', preferredDate: daysAgo(7), timeSlot: 'AM', totalPrice: 1200, reservationFee: 300, balanceDue: 0, paymentStatus: 'Fully paid', status: 'Completed', technicianId: 'TECH002', technicianName: 'Jose Reyes', operatorId: 'OP001', operatorName: 'Maria Santos', createdAt: daysAgo(10), nextDueDate: daysAhead(83), rating: 5, review: 'Excellent service!' },
-  { id: 'JOB004', clientId: 'CLIENT004', clientName: 'Diana Torres', serviceType: 'Deep Clean / Chemical Wash', acType: 'Cassette Type', numberOfUnits: 4, serviceAddress: '200 Nuvali Blvd', city: 'Sta. Rosa', preferredDate: daysAgo(3), timeSlot: 'AM', totalPrice: 12000, reservationFee: 500, balanceDue: 0, paymentStatus: 'Fully paid', status: 'Completed', technicianId: 'TECH002', technicianName: 'Jose Reyes', operatorId: 'OP001', operatorName: 'Maria Santos', createdAt: daysAgo(5), nextDueDate: daysAhead(177), rating: 4, review: 'Very thorough.' },
+  { id: 'JOB004', clientId: 'CLIENT004', clientName: 'Diana Torres', serviceType: 'Pull-down / Deep Clean', acType: 'Cassette Type', numberOfUnits: 4, serviceAddress: '200 Nuvali Blvd', city: 'Sta. Rosa', preferredDate: daysAgo(3), timeSlot: 'AM', totalPrice: 12000, reservationFee: 500, balanceDue: 0, paymentStatus: 'Fully paid', status: 'Completed', technicianId: 'TECH002', technicianName: 'Jose Reyes', operatorId: 'OP001', operatorName: 'Maria Santos', createdAt: daysAgo(5), nextDueDate: daysAhead(177), rating: 4, review: 'Very thorough.' },
   { id: 'JOB005', clientId: 'CLIENT005', clientName: 'Enzo Pascual', serviceType: 'Basic Cleaning', acType: 'Split Type', numberOfUnits: 1, serviceAddress: '55 Brgy. Alabang', city: 'Muntinlupa', preferredDate: fmt(new Date()), timeSlot: 'AM', totalPrice: 1500, reservationFee: 300, balanceDue: 1200, paymentStatus: 'Fee paid', status: 'Active', technicianId: 'TECH001', technicianName: 'Mark Santos', operatorId: 'OP001', operatorName: 'Maria Santos', createdAt: daysAgo(2), nextDueDate: daysAhead(90) },
   { id: 'JOB006', clientId: 'CLIENT001', clientName: 'Ana Villanueva', serviceType: 'Basic Cleaning', acType: 'Split Type', numberOfUnits: 2, serviceAddress: '45 Brgy. Sto. Tomas', city: 'Biñan', preferredDate: daysAgo(95), timeSlot: 'PM', totalPrice: 3000, reservationFee: 300, balanceDue: 0, paymentStatus: 'Fully paid', status: 'Completed', technicianId: 'TECH001', technicianName: 'Mark Santos', operatorId: 'OP001', operatorName: 'Maria Santos', createdAt: daysAgo(97), nextDueDate: daysAgo(5), rating: 5, review: 'Always reliable!' },
   { id: 'JOB007', clientId: 'CLIENT006', clientName: 'Fia Navarro', serviceType: 'Basic Cleaning', acType: 'Split Type', numberOfUnits: 2, serviceAddress: '10 Brgy. Putatan', city: 'Muntinlupa', preferredDate: daysAhead(3), timeSlot: 'PM', totalPrice: 3000, reservationFee: 300, balanceDue: 2700, paymentStatus: 'Unpaid', status: 'Pending', createdAt: daysAgo(0), nextDueDate: daysAhead(93) },
   // New: a repair/diagnostics job (quote-based) to demonstrate that flow
-  { id: 'JOB008', clientId: 'CLIENT002', clientName: 'Bong Mendoza', serviceType: 'Repair & Diagnostics', acType: 'Split Type', numberOfUnits: 1, serviceAddress: '12 San Antonio St', city: 'Sta. Rosa', preferredDate: daysAhead(4), timeSlot: 'AM', totalPrice: 0, reservationFee: 0, balanceDue: 0, paymentStatus: 'Unpaid', status: 'Pending', requiresQuote: true, createdAt: daysAgo(0), specialInstructions: 'AC not cooling properly, making clicking noise when starting up.', nextDueDate: undefined },
+  { id: 'JOB008', clientId: 'CLIENT002', clientName: 'Bong Mendoza', serviceType: 'Repair', acType: 'Split Type', numberOfUnits: 1, serviceAddress: '12 San Antonio St', city: 'Sta. Rosa', preferredDate: daysAhead(4), timeSlot: 'AM', totalPrice: 0, reservationFee: 0, balanceDue: 0, paymentStatus: 'Unpaid', status: 'Pending', requiresQuote: true, createdAt: daysAgo(0), specialInstructions: 'AC not cooling properly, making clicking noise when starting up.', nextDueDate: undefined },
 ];
 
 const seedUsers: User[] = [
@@ -545,7 +565,7 @@ const seedBillingStatements: BillingStatement[] = [
     operatorName: 'Maria Santos',
     technicianName: 'Jose Reyes',
     lineItems: [
-      { id: 'BL004', description: 'Deep Clean / Chemical Wash — Cassette Type (×4 units)', category: 'Service', quantity: 4, unitPrice: 3000, amount: 12000 },
+      { id: 'BL004', description: 'Pull-down / Deep Clean — Cassette Type (×4 units)', category: 'Service', quantity: 4, unitPrice: 3000, amount: 12000 },
       { id: 'BL005', description: 'Anti-bacterial treatment (add-on)', category: 'Parts', quantity: 4, unitPrice: 200, amount: 800 },
     ],
     subtotal: 12800,
@@ -710,25 +730,32 @@ export const useStore = create<AppState>()(
       updateOperator: (id, u) => { api.updateClient(id, u); set(s => ({ users: s.users.map(x => x.id === id ? { ...x, ...u } : x) })); },
       updateUser: (id, u) => { api.updateClient(id, u); set(s => ({ users: s.users.map(x => x.id === id ? { ...x, ...u } : x) })); },
       addUserAsAdmin: (data) => {
+        const { password, ...rest } = data;
         const nu: User = {
           id: 'CLIENT' + generateId(),
-          email: data.email || `client_${generateId()}@act.ph`,
-          firstName: data.firstName || 'Client',
-          lastName: data.lastName || '',
-          phone: data.phone || '09170000000',
+          email: rest.email || `client_${generateId()}@act.ph`,
+          firstName: rest.firstName || 'Client',
+          lastName: rest.lastName || '',
+          phone: rest.phone || '09170000000',
           role: 'client',
-          address: data.address,
-          city: data.city,
-          clientType: data.clientType || 'Residential',
-          acUnits: data.acUnits || 1,
+          address: rest.address,
+          addressBlockLot: rest.addressBlockLot,
+          addressStreet: rest.addressStreet,
+          addressBarangay: rest.addressBarangay,
+          addressLandmark: rest.addressLandmark,
+          city: rest.city,
+          clientType: rest.clientType || 'Residential',
+          acUnits: rest.acUnits || 1,
+          adminCreated: true,
           followUpStatus: 'On track',
-          leadSource: data.leadSource || 'Referral',
-          preferredTechnicianId: data.preferredTechnicianId,
-          preferredTechnicianName: data.preferredTechnicianName,
+          leadSource: rest.leadSource || 'Referral',
+          preferredTechnicianId: rest.preferredTechnicianId,
+          preferredTechnicianName: rest.preferredTechnicianName,
           createdAt: new Date().toISOString(),
         };
         set(s => ({ users: [...s.users, nu] }));
-        void api.register({ ...nu, password: 'client' + generateId().slice(0, 8) });
+        const pw = password && password.trim().length >= 6 ? password.trim() : 'client' + generateId().slice(0, 8);
+        void api.register({ ...nu, password: pw });
         return nu;
       },
 
