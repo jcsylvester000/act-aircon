@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { ok, fail, toApp, fromApp } from '@/lib/api';
+// jobs API — create/list bookings (+ Aldyad workflow fields)
 
 export async function GET(req: Request) {
   try {
@@ -32,7 +33,9 @@ export async function POST(req: Request) {
     const totalPrice = Number(body.totalPrice ?? 0);
     const reservationFee = Number(body.reservationFee ?? 0);
     const job = await prisma.job.create({
-      data: {
+      // cast: keeps create resilient to a not-yet-regenerated Prisma client
+      // (the workflow* columns land via migration 6 + `prisma generate`).
+      data: ({
         ...(body.id ? { id: String(body.id) } : {}),
         clientId: String(body.clientId),
         serviceType: body.serviceType as never,
@@ -62,7 +65,10 @@ export async function POST(req: Request) {
         operatorId: body.operatorId ? String(body.operatorId) : null,
         operatorName: body.operatorName ? String(body.operatorName) : null,
         customPrice: body.customPrice !== undefined && body.customPrice !== null ? Number(body.customPrice) : null,
-      },
+        workflowMode: body.workflowMode ? String(body.workflowMode) : null,
+        workflowStages: body.workflowStages ?? undefined,
+        serviceReport: body.serviceReport ?? undefined,
+      } as never),
     });
 
     // Parity with store: notify admin of new booking

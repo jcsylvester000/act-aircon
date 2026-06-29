@@ -293,6 +293,9 @@ const Navbar: React.FC = () => {
                         icon: currentUser.role === 'admin' ? '⚙️' : currentUser.role === 'operator' ? '🧑‍💼' : '⊞',
                         path: currentUser.role === 'admin' ? '/admin' : currentUser.role === 'operator' ? '/operator-dashboard' : '/dashboard',
                       },
+                      ...(currentUser.role === 'admin' || currentUser.role === 'operator' ? [
+                        { label: 'Workflow Pipeline', icon: '🧭', path: '/workflow' },
+                      ] : []),
                       ...(currentUser.role === 'client' ? [
                         { label: 'My Jobs', icon: '📋', path: '/jobs' },
                         { label: 'Book Service', icon: '📅', path: '/book' },
@@ -443,7 +446,10 @@ const Navbar: React.FC = () => {
               </>
             ) : (
               <>
-                <Button variant="secondary" fullWidth onClick={() => router.push(currentUser.role === 'admin' ? '/admin' : '/dashboard')}>Dashboard</Button>
+                <Button variant="secondary" fullWidth onClick={() => router.push(currentUser.role === 'admin' ? '/admin' : currentUser.role === 'operator' ? '/operator-dashboard' : '/dashboard')}>Dashboard</Button>
+                {(currentUser.role === 'admin' || currentUser.role === 'operator') && (
+                  <Button variant="ghost" fullWidth onClick={() => router.push('/workflow')}>Workflow Pipeline</Button>
+                )}
                 <Button variant="ghost" fullWidth onClick={handleLogout}>Sign Out</Button>
               </>
             )}

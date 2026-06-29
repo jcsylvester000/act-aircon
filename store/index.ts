@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { api } from '@/lib/apiClient';
+import { defaultMode } from '@/lib/workflow';
+import type { WorkflowMode, WorkflowStages, ServiceReportData, StageKey } from '@/lib/workflow';
 
 // ─── CORE TYPES ───────────────────────────────────────────────────────────────
 export type UserRole = 'client' | 'admin' | 'operator';
@@ -82,6 +84,10 @@ export interface Job {
   techFieldNotes?: string;        // technician's on-site report (issues found, scope changes)
   preferredPaymentMethod?: 'GCash' | 'Cash' | 'Bank Transfer' | 'Check';
   isAdminCreated?: boolean;       // admin booked on behalf of client
+  // ─── Aldyad workflow pipeline ──
+  workflowMode?: WorkflowMode;       // B2C | B2B | Ideal — which variant this job runs
+  workflowStages?: WorkflowStages;   // manual stage sign-offs (owner, timestamp, note)
+  serviceReport?: ServiceReportData; // structured service report (stage 7)
 }
 
 export interface Technician {
@@ -339,6 +345,15 @@ interface AppState {
   addJob: (job: Omit<Job, 'id' | 'createdAt'>) => Job;
   updateJob: (id: string, updates: Partial<Job>) => void;
   getJobsByClient: (clientId: string) => Job[];
+
+  // Workflow pipeline (Aldyad flow)
+  setWorkflowMode: (jobId: string, mode: WorkflowMode) => void;
+  completeStage: (jobId: string, stage: StageKey, note?: string) => void;
+  skipStage: (jobId: string, stage: StageKey, note?: string) => void;
+  reopenStage: (jobId: string, stage: StageKey) => void;
+  saveServiceReport: (jobId: string, report: ServiceReportData) => void;
+  requestFeedback: (jobId: string) => void;
+  logRetention: (jobId: string, note?: string) => void;
 
   // Technicians
   addTechnician: (tech: Omit<Technician, 'id' | 'createdAt'>) => void;
@@ -706,7 +721,13 @@ export const useStore = create<AppState>()(
       },
 
       // ── JOBS ──────────────────────────────────────────────────────────────
-      addJob: (j) => { const job: Job = { ...j, id: 'JOB' + generateId(), createdAt: new Date().toISOString() }; set(s => ({ jobs: [job, ...s.jobs] })); api.createJob(job); return job; },
+      addJob: (j) => {
+        const ct = get().users.find(u => u.id === j.clientId)?.clientType ?? get().currentUser?.clientType;
+        const job: Job = { ...j, id: 'JOB' + generateId(), createdAt: new Date().toISOString(), workflowMode: j.workflowMode ?? defaultMode(ct) };
+        set(s => ({ jobs: [job, ...s.jobs] }));
+        api.createJob(job);
+        return job;
+      },
       updateJob: (id, u) => {
         const prevJob = get().jobs.find(j => j.id === id);
         set(s => ({ jobs: s.jobs.map(j => j.id === id ? { ...j, ...u } : j) }));
@@ -739,6 +760,68 @@ export const useStore = create<AppState>()(
         }
       },
       getJobsByClient: (cid) => get().jobs.filter(j => j.clientId === cid),
+
+      // ── WORKFLOW PIPELINE (Aldyad flow) ───────────────────────────────────
+      // Stage status is mostly DERIVED from existing job/invoice/billing data
+      // (see lib/workflow.ts). These actions persist manual sign-offs and the
+      // structured service report onto the job (dual-write to the server).
+      setWorkflowMode: (jobId, mode) => { get().updateJob(jobId, { workflowMode: mode }); },
+
+      completeStage: (jobId, stage, note) => {
+        const job = get().jobs.find(j => j.id === jobId);
+        if (!job) return;
+        const u = get().currentUser;
+        const by = u ? `${u.firstName} ${u.lastName}`.trim() : 'Staff';
+        const stages: WorkflowStages = { ...(job.workflowStages || {}), [stage]: { status: 'done', completedAt: new Date().toISOString(), completedBy: by, note } };
+        get().updateJob(jobId, { workflowStages: stages });
+      },
+
+      skipStage: (jobId, stage, note) => {
+        const job = get().jobs.find(j => j.id === jobId);
+        if (!job) return;
+        const u = get().currentUser;
+        const by = u ? `${u.firstName} ${u.lastName}`.trim() : 'Staff';
+        const stages: WorkflowStages = { ...(job.workflowStages || {}), [stage]: { status: 'skipped', completedAt: new Date().toISOString(), completedBy: by, note } };
+        get().updateJob(jobId, { workflowStages: stages });
+      },
+
+      reopenStage: (jobId, stage) => {
+        const job = get().jobs.find(j => j.id === jobId);
+        if (!job) return;
+        const stages: WorkflowStages = { ...(job.workflowStages || {}) };
+        delete stages[stage];
+        get().updateJob(jobId, { workflowStages: stages });
+      },
+
+      saveServiceReport: (jobId, report) => {
+        const job = get().jobs.find(j => j.id === jobId);
+        if (!job) return;
+        const u = get().currentUser;
+        const by = u ? `${u.firstName} ${u.lastName}`.trim() : 'Staff';
+        const full: ServiceReportData = { ...report, preparedBy: report.preparedBy || by, completedAt: report.completedAt || new Date().toISOString() };
+        const stages: WorkflowStages = { ...(job.workflowStages || {}), service_report: { status: 'done', completedAt: full.completedAt, completedBy: full.preparedBy, note: 'Service report filed.' } };
+        get().updateJob(jobId, { serviceReport: full, workflowStages: stages });
+        if (job.operatorId) get().addNotification({ userId: job.operatorId, jobId, message: `Service report filed for job ${jobId}.`, type: 'info', read: false });
+        get().addNotification({ userId: 'ADMIN001', jobId, message: `Service report filed for ${job.clientName} (job ${jobId}).`, type: 'info', read: false });
+      },
+
+      requestFeedback: (jobId) => {
+        const job = get().jobs.find(j => j.id === jobId);
+        if (!job) return;
+        get().addNotification({ userId: job.clientId, jobId, message: `How did we do? Please take a moment to rate your ${job.serviceType} service — your feedback helps us improve. ⭐`, type: 'info', read: false });
+        const stages: WorkflowStages = { ...(job.workflowStages || {}), customer_feedback: { ...(job.workflowStages?.customer_feedback || {}), note: 'Feedback request sent ' + new Date().toLocaleDateString('en-PH') } };
+        get().updateJob(jobId, { workflowStages: stages });
+      },
+
+      logRetention: (jobId, note) => {
+        const job = get().jobs.find(j => j.id === jobId);
+        if (!job) return;
+        const u = get().currentUser;
+        const by = u ? `${u.firstName} ${u.lastName}`.trim() : 'Staff';
+        const stages: WorkflowStages = { ...(job.workflowStages || {}), client_retention: { status: 'done', completedAt: new Date().toISOString(), completedBy: by, note: note || 'After-sales follow-up logged.' } };
+        get().updateJob(jobId, { workflowStages: stages });
+        get().addNotification({ userId: job.clientId, jobId, message: `Thank you for choosing ACT! We'll remind you when your aircon is due for its next service. 🙏`, type: 'success', read: false });
+      },
 
       // ── TECHNICIANS ───────────────────────────────────────────────────────
       addTechnician: (t) => { const tech: Technician = { ...t, id: 'TECH' + generateId(), createdAt: new Date().toISOString() }; set(s => ({ technicians: [...s.technicians, tech] })); api.createTechnician(tech); },

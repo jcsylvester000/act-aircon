@@ -86,7 +86,28 @@ async function main() {
       assignedCities: ['Binan', 'SanPedro', 'StaRosa', 'Cabuyao', 'Muntinlupa', 'Carmona', 'GMACavite'],
     },
   });
-  console.log('✓ Staff: ADMIN001 (admin@act.ph), OP001 (maria@act.ph)');
+  // Aldyad workflow owners (per the flowchart): Aldrin & Patrick
+  await prisma.client.upsert({
+    where: { email: 'aldrin@act.ph' },
+    update: { firstName: 'Aldrin' },
+    create: {
+      id: 'OP002', role: 'admin', firstName: 'Aldrin', lastName: 'Aldyad',
+      email: 'aldrin@act.ph', passwordHash: adminHash, phone: '09173333333',
+      operatorStatus: 'Active',
+      assignedCities: ['Binan', 'SanPedro', 'StaRosa', 'Cabuyao', 'Muntinlupa', 'Carmona', 'GMACavite'],
+    },
+  });
+  await prisma.client.upsert({
+    where: { email: 'patrick@act.ph' },
+    update: { firstName: 'Patrick' },
+    create: {
+      id: 'OP003', role: 'operator', firstName: 'Patrick', lastName: 'Aldyad',
+      email: 'patrick@act.ph', passwordHash: operatorHash, phone: '09174444444',
+      operatorStatus: 'Active',
+      assignedCities: ['Binan', 'SanPedro', 'StaRosa', 'Cabuyao', 'Muntinlupa', 'Carmona', 'GMACavite'],
+    },
+  });
+  console.log('✓ Staff: ADMIN001 (admin@act.ph), OP001 (maria@act.ph), Aldrin (aldrin@act.ph), Patrick (patrick@act.ph)');
 
   // ── Technicians (the 3 real outsourced techs) ─────────────────────────────
   const techs = [
